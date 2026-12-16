@@ -1,0 +1,15 @@
+[Unit]
+Description=TurtleBot3 keyboard drive receiver
+BindsTo=robot-bringup.service
+PartOf=robot-bringup.service
+After=robot-bringup.service
+
+[Service]
+User=tb3-fleet
+EnvironmentFile=/etc/robot-ping.env
+EnvironmentFile=/etc/tb3-fleet/bringup.env
+Environment=HOME=/var/lib/tb3-fleet
+ExecStart=/usr/local/lib/tb3-fleet/fleet-ros.sh drive
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=2

@@ -1,0 +1,15 @@
+[Unit]
+Description=TurtleBot3 fleet bringup
+After=network-online.target
+Wants=tb3-fleet-drive.service
+
+[Service]
+Type=exec
+User=nobody
+EnvironmentFile=/etc/robot-ping.env
+EnvironmentFile=/etc/tb3-fleet/bringup.env
+ExecStart=/usr/local/lib/tb3-fleet/fleet-ros.sh launch
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=25
+NoNewPrivileges=yes

@@ -1,0 +1,19 @@
+[Unit]
+Description=TurtleBot3 fleet check-in and release staging
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tb3-fleet
+SupplementaryGroups=systemd-journal
+EnvironmentFile=/etc/robot-ping.env
+EnvironmentFile=/etc/tb3-fleet/bringup.env
+Environment=HOME=/var/lib/tb3-fleet
+WorkingDirectory=/var/lib/tb3-fleet
+ExecStart=/usr/bin/python3 /usr/local/lib/tb3-fleet/fleet-agent.py
+Restart=always
+RestartSec=5
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

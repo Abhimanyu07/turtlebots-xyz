@@ -1,0 +1,19 @@
+[Unit]
+Description=Report robot address to the dashboard
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/robot-ping.env
+ExecStart=/usr/local/bin/robot-ping
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=30
+DynamicUser=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

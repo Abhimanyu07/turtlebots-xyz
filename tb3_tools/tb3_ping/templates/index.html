@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <title>Los gehts TurtleBots! · C-069 Lab</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/dashboard.js" defer></script>
+</head>
+<body>
+  <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="turtlebot" viewBox="0 0 280 280">
+        <ellipse cx="140" cy="239" rx="84" ry="14" fill="#203d37" opacity=".09"/>
+        <rect x="63" y="180" width="30" height="47" rx="10" fill="#243f39"/>
+        <rect x="187" y="180" width="30" height="47" rx="10" fill="#243f39"/>
+        <path d="M67 176v28c0 45 146 45 146 0v-28" fill="#b4c4b4" stroke="#243f39" stroke-width="3"/>
+        <ellipse cx="140" cy="176" rx="73" ry="30" fill="#dce4cf" stroke="#243f39" stroke-width="3"/>
+        <path d="M89 177v-53m102 53v-53M114 193v-57m53 57v-57" stroke="#243f39" stroke-width="8"/>
+        <path d="M67 108v17c0 41 146 41 146 0v-17" fill="#a4b6a4" stroke="#243f39" stroke-width="3"/>
+        <ellipse cx="140" cy="108" rx="73" ry="30" fill="#e7ebd8" stroke="#243f39" stroke-width="3"/>
+        <ellipse cx="140" cy="108" rx="53" ry="19" fill="none" stroke="#9caa94" stroke-width="1.5" stroke-dasharray="3 5"/>
+        <rect x="115" y="72" width="50" height="37" rx="7" fill="#243f39"/>
+        <ellipse cx="140" cy="72" rx="25" ry="10" fill="currentColor" stroke="#243f39" stroke-width="3"/>
+        <ellipse cx="140" cy="107" rx="25" ry="8" fill="#304f43"/>
+        <path d="M190 95V53" stroke="#243f39" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="190" cy="49" r="5" fill="currentColor"/>
+        <path d="M121 130q19 7 38 0" fill="none" stroke="#243f39" stroke-width="5" stroke-linecap="round"/>
+        <rect x="119" y="164" width="42" height="25" rx="5" fill="#243f39"/>
+        <circle cx="131" cy="176" r="4" fill="#c0e8a6"/>
+        <circle cx="150" cy="176" r="4" fill="#c0e8a6"/>
+        <path d="M93 204l13 4m68 0 13-4" stroke="#f6f5f0" stroke-width="3" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="copy-icon" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="12" height="12" rx="3"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div class="ambient ambient-left" aria-hidden="true"><span>↗</span><svg><use href="#turtlebot"/></svg><i></i></div>
+  <div class="ambient ambient-right" aria-hidden="true"><i></i><svg><use href="#turtlebot"/></svg><span>+ + +</span></div>
+  <header class="topbar shell">
+    <a class="brand" href="/" aria-label="C-069 Lab home"><span class="brand-icon">t<span>·</span></span>C-069 <span class="brand-light">/ robotics lab</span></a>
+    {% if fleet_host %}<a href="https://{{ fleet_host }}:8443/">Fleet controls</a>{% endif %}
+    <div class="local-tag"><span class="dot"></span> ONE LAB. ONE NETWORK.</div>
+  </header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="small-line"></span> SMALL ROBOTS. BIG IDEAS.</p>
+        <h1 id="page-title">Los gehts<br><span>TurtleBots!</span><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 2v56M2 30h56M10 10l40 40M10 50l40-40"/></svg></h1>
+        <p class="intro">Your little crew, all in one place.<br>Find a robot. Grab its IP. Make something move.</p>
+        <div class="hero-caption"><span class="location-mark">⌖</span> C-069 LAB <span class="caption-divider">/</span> READY WHEN YOU ARE</div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-outer"></div><div class="orbit orbit-inner"></div>
+        <div class="cross cross-one">+</div><div class="cross cross-two">+</div>
+        <div class="scan-line"></div>
+        <span class="art-label label-top">MEET YOUR LAB PARTNER</span>
+        <svg class="hero-robot"><use href="#turtlebot"/></svg>
+        <span class="art-label label-bottom"><span class="dot"></span> A LITTLE CURIOUS BY DESIGN</span>
+        <span class="coordinate">x: 069 &nbsp; y: 042</span>
+      </div>
+    </section>
+    <section class="fleet" aria-labelledby="fleet-title">
+      <div class="fleet-heading"><div><p class="eyebrow">THE ROLL CALL</p><h2 id="fleet-title">{{ 'Fleet controls' if fleet else 'Meet the fleet' }}<span>.</span></h2></div><p class="feed-status" id="feed-status" role="status"><span class="dot"></span><span id="feed-label">Live · updates every 5s</span></p></div>
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="Filter robots by status">
+          <button type="button" class="filter active" data-filter="all" aria-pressed="true">All robots <span data-count="all">{{ robots|length }}</span></button>
+          <button type="button" class="filter" data-filter="online" aria-pressed="false">Online <span data-count="online">{{ online }}</span></button>
+          <button type="button" class="filter" data-filter="offline" aria-pressed="false">Offline <span data-count="offline">{{ offline }}</span></button>
+        </div>
+        <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input type="search" id="search" placeholder="Find a name or IP…" aria-label="Search robots by name or IP" autocomplete="off"><kbd>/</kbd></label>
+      </div>
+      <div id="robot-content">{% include 'robots.html' %}</div>
+      <div id="no-matches" class="no-matches" hidden><h3>No robots match just yet.</h3><p>Try another name or IP, or change the status filter.</p><button type="button" id="clear-filters">Clear filters ↗</button></div>
+      <div class="fleet-note"><span>↳</span> Robots check in automatically. An offline robot keeps its last known IP.</div>
+      <noscript><p class="notice">JavaScript is off. Reload this page to update robot status.</p></noscript>
+    </section>
+    <section class="bottom-note"><span class="note-symbol">✳</span><p>A space for curious minds<br><strong>and small autonomous adventures.</strong></p><span class="note-doodle" aria-hidden="true">~ ~ ~ ↗</span></section>
+  </main>
+  <footer class="shell"><span>C-069 <span class="footer-muted">/ TurtleBot directory</span></span><span>Made for the lab. <span class="footer-muted">Stays in the lab.</span> <span class="footer-star">✳</span></span></footer>
+  {% if fleet %}
+  <script src="/static/drive.js" defer></script>
+  <dialog id="drive-panel" aria-labelledby="drive-title">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="drive-title"></h2>
+    <p>Hold a key or button to drive. Release to stop.</p>
+    <div class="drive-pad">
+      <button data-direction="forward"><kbd>W</kbd> Forward</button>
+      <button data-direction="left"><kbd>A</kbd> Rotate left</button>
+      <button data-direction="reverse"><kbd>S</kbd> Reverse</button>
+      <button data-direction="right"><kbd>D</kbd> Rotate right</button>
+      <button data-direction="stop"><kbd>Space</kbd> Stop</button>
+    </div>
+    <p role="status" id="drive-status"></p>
+  </dialog>
+  <dialog id="fleet-logs"><form method="dialog"><button>Close</button></form><h2></h2><pre></pre></dialog>{% endif %}
+  <div id="toast" role="status" class="toast" hidden></div>
+</body>
+</html>

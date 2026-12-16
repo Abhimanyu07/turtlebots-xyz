@@ -1,0 +1,37 @@
+<div class="robot-grid" data-total="{{ robots|length }}" data-online="{{ online }}" data-offline="{{ offline }}">
+  {% for robot in robots %}
+  <article class="robot-card {% if not robot.online %}is-offline{% endif %}" data-name="{{ robot.name }}" data-ip="{{ robot.ip }}" data-online="{{ 'true' if robot.online else 'false' }}">
+    <div class="card-top"><span class="robot-type">TURTLEBOT / {{ '%02d'|format(loop.index) }}</span><span class="status-badge {% if robot.online %}online{% else %}offline{% endif %}"><span class="dot"></span><span class="status-label">{{ 'Online' if robot.online else 'Offline' }}</span></span></div>
+    <div class="card-art" aria-hidden="true"><span class="ground-ring"></span><svg><use href="#turtlebot"/></svg><span class="card-cross">+</span></div>
+    <div class="card-identity"><h3>{{ robot.name }}</h3><span class="identity-arrow" aria-hidden="true">↗</span></div>
+    <div class="ip-row">
+      <div class="ip-field"><span class="field-label ip-label">{{ 'IP ADDRESS' if robot.online else 'LAST KNOWN IP' }}</span><code>{{ robot.ip }}</code></div>
+      <button type="button" class="copy-button" data-copy="{{ robot.ip }}" data-robot="{{ robot.name }}" aria-label="Copy {{ robot.name }} IP address"><svg aria-hidden="true"><use href="#copy-icon"/></svg></button>
+      <div class="domain-field"><span class="field-label">ROS_DOMAIN_ID</span><code>{{ robot.ros_domain_id }}</code></div>
+    </div>
+    {% if fleet %}
+    <section class="fleet-controls" aria-label="Manage {{ robot.name }}">
+      <dl>
+        <dt>Bringup</dt><dd>{{ (robot.report.state or 'unknown')|capitalize }}{% if robot.pending %} · {{ robot.pending|capitalize }} requested{% endif %}</dd>
+        <dt>Active release</dt><dd>{{ robot.report.active or '—' }}</dd>
+        <dt>Assigned</dt><dd>{{ robot.assigned }}{% if robot.report.staged == robot.assigned %} · ready{% endif %}</dd>
+      </dl>
+      {% if robot.report.detail %}<p class="fleet-detail">{{ robot.report.detail }}</p>{% endif %}
+      <div class="fleet-actions">
+        <button data-action="start" {% if not robot.online or robot.report.state not in ['stopped','failed'] or robot.report.staged != robot.assigned %}disabled{% endif %}>Start bringup</button>
+        <button data-action="stop" {% if not robot.online %}disabled{% endif %}>Stop bringup</button>
+        <button type="button" data-drive-robot="{{ robot.name }}" {% if not robot.online or not robot.drive_ready or robot.report.state != 'running' %}disabled{% endif %}>Control</button>
+        <button data-action="logs">View logs</button>
+      </div>
+      <label>Release <select aria-label="Release for {{ robot.name }}">
+        {% for version in releases %}<option {% if version == robot.assigned %}selected{% endif %}>{{ version }}</option>{% endfor %}
+      </select></label>
+      <button data-action="assign">Assign</button>
+    </section>
+    {% endif %}
+    <div class="card-footer"><span>Last seen</span><time datetime="{{ robot.last_seen_iso }}" title="{{ robot.last_seen_label }}">{{ robot.last_seen_label }}</time></div>
+  </article>
+  {% else %}
+  <div class="empty-state"><div class="empty-illustration" aria-hidden="true"><span class="empty-orbit"></span><svg><use href="#turtlebot"/></svg></div><div><span class="eyebrow">THE ADVENTURE STARTS HERE</span><h3>Waiting for the first little explorer.</h3><p>Power up a configured TurtleBot on the same Wi-Fi.<br>It will pop up here as soon as it checks in.</p><span class="waiting-label"><span class="dot"></span> Room for the whole crew</span></div></div>
+  {% endfor %}
+</div>
