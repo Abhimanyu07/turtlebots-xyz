@@ -221,11 +221,41 @@ def test_network_pairing(server, api):
     assert json.loads(api("POST", "/pair", request)[1]) == files
     assert api("POST", "/pair", {**request, "name": "inky"})[0] == 409
     other = json.loads(api("POST", "/pairing-code", headers=auth)[1])["code"].split(".")[1]
-    assert api("POST", "/pair", {**request, "code": other})[0] == 409
+    assert json.loads(api("POST", "/pair", {**request, "code": other})[1]) == files
     assert api("POST", "/pair", {**request, "code": other, "name": "inky"})[0] == 409
     with fleet.database() as db:
         db.execute("UPDATE pairing_codes SET expires=0")
     assert api("POST", "/pair", request)[0] == 403
+
+
+def test_pairing_completes_manual_enrollment(server, api):
+    _, data = server
+    fleet.enroll("blinky", "tb3_0")
+    pairing = data / "pairings/blinky/robot.json"
+    original = pairing.read_bytes()
+    cfg = json.loads(original)
+    password = (data / "operator.password").read_text()
+    auth = {"authorization": "Basic " + base64.b64encode(("fleet:" + password).encode()).decode(),
+            "x-fleet-control": "1"}
+
+    def new_code():
+        return json.loads(api("POST", "/pairing-code", headers=auth)[1])["code"].split(".")[1]
+
+    code = new_code()
+    request = dict(code=code, name="blinky", namespace="tb3_0")
+    assert api("POST", "/pair", {**request, "namespace": "wrong_namespace"})[0] == 409
+    status, payload = api("POST", "/pair", request)
+    assert status == 200
+    assert json.loads(payload)["robot.json"].encode() == original
+    assert pairing.read_bytes() == original
+    with fleet.database() as db:
+        assert db.execute("SELECT COUNT(*) FROM robots").fetchone()[0] == 1
+    token = {"authorization": "Bearer " + cfg["token"]}
+    report = dict(state="stopped", active="local", staged="local", detail="", logs="", ack="", domain=77)
+    assert api("POST", "/agent/blinky", report, token)[0] == 200
+    assert api("POST", "/pair", {**request, "code": new_code()})[0] == 409
+    # The original code can still retry the same transfer after first check-in.
+    assert api("POST", "/pair", request)[0] == 200
 
 
 def test_pairing_client_pins_certificate(tmp_path, monkeypatch):

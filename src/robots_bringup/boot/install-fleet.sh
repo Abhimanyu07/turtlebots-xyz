@@ -58,6 +58,10 @@ PYSETUP
 fi
 install -d -m 755 /etc/systemd/system/robot-bringup.service.d
 printf '[Service]\nUser=%s\n' "$user" > /etc/systemd/system/robot-bringup.service.d/user.conf
+# Keep ROS publishers and subscribers under the same account. Fast DDS shared
+# memory may discover peers across Unix users without delivering their messages.
+install -d -m 755 /etc/systemd/system/tb3-fleet-drive.service.d
+printf '[Service]\nUser=%s\n' "$user" > /etc/systemd/system/tb3-fleet-drive.service.d/user.conf
 rule=$(mktemp)
 trap 'rm -f "$rule"' EXIT
 printf '%s\n' 'tb3-fleet ALL=(root) NOPASSWD: /usr/bin/systemctl start robot-bringup.service, /usr/bin/systemctl stop robot-bringup.service' > "$rule"
@@ -67,3 +71,7 @@ install -m 644 "$boot_dir/robot-bringup.service" "$boot_dir/tb3-fleet-agent.serv
 systemctl daemon-reload
 systemctl enable tb3-fleet-agent.service
 systemctl restart tb3-fleet-agent.service
+# Reload the receiver immediately when upgrading an already running robot.
+if systemctl is-active --quiet robot-bringup.service; then
+    systemctl restart tb3-fleet-drive.service
+fi

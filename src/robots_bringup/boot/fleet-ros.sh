@@ -1,12 +1,15 @@
 #!/bin/bash
 # Fixed ROS operations shared by the bringup unit and the fleet agent.
 set -e
+# Manual drive uses only standard ROS messages. Its service account must not
+# need access to the operator's private workspace or its setup hooks.
+if [ "$1" = drive ]; then
+    source /opt/ros/humble/setup.bash
+    exec /usr/bin/python3 /usr/local/lib/tb3-fleet/fleet-drive.py
+fi
 source "${TB3_BASE_SETUP:?Set the local workspace setup.bash in bringup.env}"
 root=/var/lib/tb3-fleet
 case "$1" in
-    drive)
-        exec /usr/bin/python3 /usr/local/lib/tb3-fleet/fleet-drive.py
-        ;;
     build)
         cd "$2"
         colcon build --executor sequential --base-paths src --event-handlers console_direct+

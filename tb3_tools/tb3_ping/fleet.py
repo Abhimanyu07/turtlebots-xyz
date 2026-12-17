@@ -205,12 +205,28 @@ def pair_robot(value: PairingRequest):
             if (ticket["name"], ticket["namespace"]) != (value.name, value.namespace):
                 raise HTTPException(409, "Pairing code has already been used for another robot")
         else:
-            if db.execute("SELECT 1 FROM robots WHERE name=?", (value.name,)).fetchone():
-                raise HTTPException(409, "Robot already enrolled; reuse its installed pairing")
-            for existing in (DATA / "pairings").glob("*/robot.json"):
-                if json.loads(existing.read_text())["namespace"] == value.namespace:
-                    raise HTTPException(409, "ROS namespace already assigned; choose --namespace")
-            enroll(value.name, value.namespace, db=db)
+            existing_robot = db.execute("SELECT * FROM robots WHERE name=?", (value.name,)).fetchone()
+            if existing_robot:
+                # Manual enrollment may have created credentials before the robot
+                # received them. Complete that first installation without rotating keys.
+                if existing_robot["seen"]:
+                    raise HTTPException(409, "Robot has already connected; reuse its installed pairing")
+                try:
+                    config = json.loads((DATA / "pairings" / value.name / "robot.json").read_text())
+                    valid = (config["name"] == value.name and
+                             hmac.compare_digest(digest(config["token"]), existing_robot["credential"]))
+                except (OSError, ValueError, KeyError, TypeError):
+                    valid = False
+                if not valid:
+                    raise HTTPException(409, "Saved robot pairing is missing or inconsistent; restore its backup")
+                if config.get("namespace") != value.namespace:
+                    raise HTTPException(409, "Robot is enrolled with namespace " +
+                                        str(config.get("namespace")) + "; rerun the installer with --namespace")
+            else:
+                for existing in (DATA / "pairings").glob("*/robot.json"):
+                    if json.loads(existing.read_text())["namespace"] == value.namespace:
+                        raise HTTPException(409, "ROS namespace already assigned; choose --namespace")
+                enroll(value.name, value.namespace, db=db)
             db.execute("UPDATE pairing_codes SET name=?,namespace=? WHERE credential=?",
                        (value.name, value.namespace, digest(value.code)))
         pairing = DATA / "pairings" / value.name

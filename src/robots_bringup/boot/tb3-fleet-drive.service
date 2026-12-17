@@ -6,9 +6,9 @@ After=robot-bringup.service
 
 [Service]
 User=tb3-fleet
+SupplementaryGroups=tb3-fleet
 EnvironmentFile=/etc/robot-ping.env
 EnvironmentFile=/etc/tb3-fleet/bringup.env
-Environment=HOME=/var/lib/tb3-fleet
 ExecStart=/usr/local/lib/tb3-fleet/fleet-ros.sh drive
 NoNewPrivileges=yes
 Restart=on-failure
