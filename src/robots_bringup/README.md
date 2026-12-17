@@ -43,12 +43,20 @@ The scan frame should be `tb3_0/base_scan`. Ctrl+C stops the foreground launch. 
 
 ## Check in at boot
 
-Run once on the physical robot, with the laptop directory running on the same Wi-Fi:
+Run once on the physical robot, with `python main.py` running on the laptop on the
+same Wi-Fi. In the laptop's **Fleet controls** page, click **Add a robot** and copy
+the pairing code. The installer prompts for it, downloads the robot's credentials,
+and installs both the heartbeat and fleet controls:
 
 ```bash
 sudo sh src/robots_bringup/boot/install-robot-ping.sh blinky 77 --heartbeat true --interval 10
 journalctl -b -u robot-ping.service -n 20 --no-pager
 ```
+
+The installer detects this workspace's `install/setup.bash`. The default namespace
+is `robot_blinky`; add `--namespace tb3_0` to preserve an existing namespace. Later
+installs reuse the saved pairing and bringup settings. Use `--directory-only` to
+install just the heartbeat without a pairing prompt.
 
 Use `--heartbeat false` for one successful report per boot. With the service installed, add `send_ping:=false` to a manual hardware launch to avoid a second check-in.
 

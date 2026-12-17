@@ -5,59 +5,86 @@ port 8443. Each enrolled robot polls it every two seconds over an outbound
 connection. Start and Stop operate the robot's systemd bringup unit. The original
 HTTP directory on port 8000 continues to accept check-ins from older robots.
 
-## Set up the laptop once
+## Start the laptop
 
-Use Ubuntu with Python 3.10+ and OpenSSL 3. From the repository root:
+Use Python 3.10+ and OpenSSL 3 or later on the laptop, on the robot Wi-Fi.
+From the repository root:
 
 ```bash
 cd tb3_tools/tb3_ping
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python fleet.py init --host tb3.local
-python fleet.py enroll blinky --namespace tb3_0
-python fleet.py serve
+python main.py
 ```
 
-Open **https://tb3.local:8443/** and log in as `fleet` using the generated password
-in `data/fleet/operator.password`. Import the generated `data/fleet/tls.crt` as a
-trusted certificate on the operator computer. Keep the existing directory
-(`python main.py` in another terminal) running to advertise `tb3.local`, or choose
-the laptop's existing DNS hostname or stable IPv4 address at initialization. Allow TCP 8443
-on the robot network. Keep the laptop and robot clocks synchronized.
+This starts the HTTP directory on port 8000, advertises `tb3.local`, and starts
+fleet controls over HTTPS on port 8443. Fleet keys and the database are created
+on the first start and reused thereafter. Stop both services with Ctrl+C.
 
-Enroll each additional robot with its own name and ROS namespace. Copy **only that
-robot's pairing directory**, e.g. `data/fleet/pairings/blinky/`, to the robot over
-SSH or USB. It contains a robot-specific credential and the public keys used to
-verify the server and releases. Keep the laptop's `data/fleet/` private and backed
-up. It contains the signing key, TLS key, password, assignments and releases.
-Set `TB3_FLEET_DATA` to an absolute path to use a different data directory.
+Open **https://tb3.local:8443/** and log in as `fleet` using the generated password
+in `data/fleet/operator.password`. Import `data/fleet/tls.crt` as a trusted
+certificate on the operator computer. Keep `data/fleet/` private and backed up;
+it contains the fleet's credentials and signing keys. `TB3_FLEET_DATA` can select
+another absolute data directory. Allow TCP 8000 and 8443 between laptop and robots,
+and keep their clocks synchronized.
 
 ## Install on each robot once
 
-On a ROS 2 Humble robot with Python 3, colcon, curl, sudo, OpenSSL 3 and systemd,
-run from the repository root as the normal ROS account using sudo. In this example
-the pairing was copied to `~/blinky/`.
+In Fleet controls, click **Add a robot** and copy the pairing code. On a ROS 2
+Humble robot with Python 3, colcon, curl, sudo, OpenSSL and systemd, run from its
+repository root as the normal ROS account using sudo:
 
 ```bash
-sudo sh src/robots_bringup/boot/install-robot-ping.sh blinky 77 --heartbeat true --fleet "$HOME/blinky"
+sudo sh src/robots_bringup/boot/install-robot-ping.sh blinky 77 \
+  --heartbeat true --interval 10
 ```
 
-The agent starts immediately and at each boot. Bringup starts on operator request.
-The existing `--heartbeat` and `--interval` flags still control the port 8000
-directory check-in. Fleet state on port 8443 uses the agent's own poll.
+Paste the code at the prompt. It pins the dashboard's certificate before the
+installer transmits its secret over HTTPS. Codes expire in 15 minutes and can
+only provision the first robot name and namespace that claim them. A failed
+response can be retried with the same code. Existing robot credentials cannot
+be replaced by claiming another code.
 
-Set `TB3_BASE_SETUP` in `/etc/tb3-fleet/bringup.env` to the absolute path of the
-robot's existing ROS workspace `install/setup.bash` to launch it as the **local**
-release. The default `/opt/ros/humble/setup.bash` also supports staging a first
-release containing `robots_bringup` on a robot with its dependencies installed.
-Both the ROS account and the `tb3-fleet` service user need read and directory
-traversal access to the chosen underlay. Put local settings such as
-`TURTLEBOT3_MODEL=burger` and `LDS_MODEL=LDS-02` in the same file. The installer
-sets the namespace from enrollment and preserves this file on subsequent runs.
-After editing it, restart `tb3-fleet-agent.service` and use Stop/Start on the card
-to apply changes to bringup. Switch off any previous automatic bringup launcher
-before giving this service ownership of hardware.
+The installer downloads and saves the pairing, selects the workspace's existing
+`install/setup.bash` if present, and installs the fleet agent and bringup services.
+There is no manual `init`, `enroll`, SCP or workspace-path editing for this flow.
+The default namespace is `robot_blinky`; add `--namespace tb3_0` to use an existing
+namespace. Each robot must have its own namespace. `--server HOST` selects a
+different dashboard hostname for pairing.
+
+Later installations reuse `/etc/tb3-fleet/robot.json` without prompting and
+preserve `/etc/tb3-fleet/bringup.env`. Set any hardware-specific values such as
+`TURTLEBOT3_MODEL=burger` and `LDS_MODEL=LDS-02` in that file. On first install,
+these values are copied from the installer's environment when available, e.g.
+`sudo env TURTLEBOT3_MODEL=burger LDS_MODEL=LDS-02 sh ...`.
+Without a built workspace the underlay defaults to `/opt/ros/humble/setup.bash`;
+stage a release containing `robots_bringup`, or set `TB3_BASE_SETUP` to a built
+workspace. Both the ROS account and `tb3-fleet` need read and directory traversal
+access to the selected workspace.
+
+The agent starts immediately and at each boot. Bringup starts only when requested
+from the dashboard. Stop any previous bringup launcher before giving the fleet
+service ownership of the hardware. After changing bringup settings, restart
+`tb3-fleet-agent.service` and use Stop/Start on the card.
+
+`--directory-only` installs just the heartbeat without pairing. The existing
+`--heartbeat` and `--interval` options control directory check-ins on port 8000;
+the fleet agent polls port 8443 independently.
+
+### Manual pairing for offline provisioning
+
+The existing commands remain available:
+
+```bash
+python fleet.py enroll blinky --namespace tb3_0
+```
+
+Copy only `data/fleet/pairings/blinky/` to `~/blinky/` on that robot, then install
+with `--fleet "$HOME/blinky"`. An existing fleet can also be started separately
+with `python fleet.py serve`; do not run it alongside `python main.py`, which now
+starts both listeners. `python fleet.py init --host HOST` still supports explicit
+initialization before the first combined startup.
 
 ## Publish and roll out
 

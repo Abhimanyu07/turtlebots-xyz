@@ -9,7 +9,7 @@ from ipaddress import IPv4Address, ip_address
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import AliasChoices, BaseModel, Field, IPvAnyAddress, field_validator
@@ -82,6 +82,16 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 
+@app.get("/fleet-certificate")
+def fleet_certificate():
+    """Public certificate; the installer's pairing code pins its SHA-256 digest."""
+    data = Path(os.environ.get("TB3_FLEET_DATA", BASE_DIR / "data/fleet"))
+    certificate = data / "tls.crt"
+    if not certificate.is_file():
+        raise HTTPException(503, "Fleet controls have not been initialized")
+    return FileResponse(certificate, media_type="application/x-pem-file")
+
+
 @app.post("/robot_data")
 async def register_robot(payload: RobotData, request: Request):
     """Add a robot or refresh its IP and last-seen time using the same name."""
@@ -122,7 +132,6 @@ async def dashboard(request: Request, fragment: str | None = None):
 
 
 if __name__ == "__main__":
-    import uvicorn
+    from server import run
 
-    # One process owns the registry and mDNS; use the direct connection's source IP.
-    uvicorn.run(app, host="0.0.0.0", port=PORT, proxy_headers=False)
+    run()

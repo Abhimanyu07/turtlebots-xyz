@@ -22,7 +22,7 @@ import time
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -45,6 +45,8 @@ drive_lock = Lock()
 drive_sessions = {}
 drive_receivers = {}
 DRIVE_TTL = 0.6
+pairing_lock = Lock()
+PAIRING_TTL = 15 * 60
 
 
 
@@ -92,7 +94,7 @@ def init(host):
     print(f"Operator login: fleet. Password file: {DATA / 'operator.password'}")
 
 
-def enroll(name, namespace):
+def enroll(name, namespace, db=None):
     if not NAME.fullmatch(name) or not re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]*", namespace):
         raise ValueError("Invalid robot name or ROS namespace")
     pairing = DATA / "pairings" / name
@@ -104,12 +106,21 @@ def enroll(name, namespace):
         (pairing / "robot.json").write_text(json.dumps(dict(
             name=name, namespace=namespace, token=token,
             url=f"https://{(DATA / 'host').read_text()}:8443")))
-        with database() as db:
+        if db is None:
+            with database() as connection:
+                connection.execute("INSERT INTO robots(name,credential) VALUES (?,?)", (name, digest(token)))
+        else:
             db.execute("INSERT INTO robots(name,credential) VALUES (?,?)", (name, digest(token)))
     except Exception:
         shutil.rmtree(pairing)
         raise
     print(f"Copy this private pairing directory to {name}: {pairing}")
+
+
+def pairing_table(db):
+    # Also migrate fleets created before network pairing was introduced.
+    db.execute("""CREATE TABLE IF NOT EXISTS pairing_codes (
+        credential TEXT PRIMARY KEY, expires REAL NOT NULL, name TEXT, namespace TEXT)""")
 
 
 def publish(version, source, health_topic, required_debs=()):
@@ -157,6 +168,55 @@ def operator(credentials: HTTPBasicCredentials = Depends(basic)):
     if credentials.username != "fleet" or not hmac.compare_digest(
             digest(credentials.password), digest(password)):
         raise HTTPException(401, "Operator login required", headers={"WWW-Authenticate": "Basic"})
+
+
+@app.post("/pairing-code", dependencies=[Depends(operator)])
+def pairing_code(request: Request):
+    if request.headers.get("x-fleet-control") != "1":
+        raise HTTPException(403, "Use the fleet dashboard")
+    token = secrets.token_urlsafe(32)
+    with database() as db:
+        pairing_table(db)
+        db.execute("DELETE FROM pairing_codes WHERE expires < ?", (time.time(),))
+        db.execute("INSERT INTO pairing_codes(credential,expires) VALUES (?,?)",
+                   (digest(token), time.time() + PAIRING_TTL))
+    fingerprint = hashlib.sha256((DATA / "tls.crt").read_bytes()).hexdigest()
+    return JSONResponse({"code": fingerprint + "." + token, "expires_in": PAIRING_TTL},
+                        headers={"Cache-Control": "no-store"})
+
+
+class PairingRequest(BaseModel):
+    code: str = Field(min_length=40, max_length=128)
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,39}$")
+    namespace: str = Field(pattern=r"^[a-zA-Z_][a-zA-Z_0-9]*$", max_length=64)
+
+
+@app.post("/pair")
+def pair_robot(value: PairingRequest):
+    with pairing_lock, database() as db:
+        pairing_table(db)
+        db.execute("BEGIN IMMEDIATE")
+        ticket = db.execute("SELECT * FROM pairing_codes WHERE credential=?",
+                            (digest(value.code),)).fetchone()
+        if not ticket or ticket["expires"] < time.time():
+            raise HTTPException(403, "Pairing code expired or invalid; generate a new code in Fleet controls")
+        if ticket["name"]:
+            # A dropped response can be retried, but the code cannot enroll another robot.
+            if (ticket["name"], ticket["namespace"]) != (value.name, value.namespace):
+                raise HTTPException(409, "Pairing code has already been used for another robot")
+        else:
+            if db.execute("SELECT 1 FROM robots WHERE name=?", (value.name,)).fetchone():
+                raise HTTPException(409, "Robot already enrolled; reuse its installed pairing")
+            for existing in (DATA / "pairings").glob("*/robot.json"):
+                if json.loads(existing.read_text())["namespace"] == value.namespace:
+                    raise HTTPException(409, "ROS namespace already assigned; choose --namespace")
+            enroll(value.name, value.namespace, db=db)
+            db.execute("UPDATE pairing_codes SET name=?,namespace=? WHERE credential=?",
+                       (value.name, value.namespace, digest(value.code)))
+        pairing = DATA / "pairings" / value.name
+        return JSONResponse(
+            {part: (pairing / part).read_text() for part in ("robot.json", "tls.crt", "release.pub")},
+            headers={"Cache-Control": "no-store"})
 
 
 def robot_auth(db, name, request):
@@ -358,4 +418,4 @@ if __name__ == "__main__":
     else:
         import uvicorn
         uvicorn.run(app, host="0.0.0.0", port=8443, ssl_certfile=str(DATA / "tls.crt"),
-                    ssl_keyfile=str(DATA / "tls.key"), proxy_headers=False)
+                    ssl_keyfile=str(DATA / "tls.key"), proxy_headers=False, ws="none")

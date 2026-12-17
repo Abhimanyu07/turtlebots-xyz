@@ -32,12 +32,29 @@ if ! id tb3-fleet >/dev/null 2>&1; then
 fi
 install -d -m 755 -o tb3-fleet -g tb3-fleet /var/lib/tb3-fleet
 install -d -m 755 /etc/tb3-fleet /usr/local/lib/tb3-fleet
-install -m 640 -o root -g tb3-fleet "$pairing/robot.json" /etc/tb3-fleet/robot.json
-install -m 644 "$pairing/tls.crt" "$pairing/release.pub" /etc/tb3-fleet/
+if [ "$(CDPATH= cd -- "$pairing" && pwd)" != /etc/tb3-fleet ]; then
+    install -m 640 -o root -g tb3-fleet "$pairing/robot.json" /etc/tb3-fleet/robot.json
+    install -m 644 "$pairing/tls.crt" "$pairing/release.pub" /etc/tb3-fleet/
+fi
+chown root:tb3-fleet /etc/tb3-fleet/robot.json
+chmod 640 /etc/tb3-fleet/robot.json
+chmod 644 /etc/tb3-fleet/tls.crt /etc/tb3-fleet/release.pub
 install -m 755 "$boot_dir/fleet-ros.sh" /usr/local/lib/tb3-fleet/
 install -m 644 "$boot_dir/fleet-agent.py" "$boot_dir/fleet-drive.py" /usr/local/lib/tb3-fleet/
 if [ ! -f /etc/tb3-fleet/bringup.env ]; then
-    printf 'ROBOT_NAMESPACE=%s\nTB3_BASE_SETUP=/opt/ros/humble/setup.bash\n' "$namespace" > /etc/tb3-fleet/bringup.env
+    python3 - "$namespace" > /etc/tb3-fleet/bringup.env <<'PYSETUP'
+import os, sys
+values = dict(ROBOT_NAMESPACE=sys.argv[1],
+              TB3_BASE_SETUP=os.environ.get('TB3_BASE_SETUP', '/opt/ros/humble/setup.bash'))
+for key in ('TURTLEBOT3_MODEL', 'LDS_MODEL'):
+    if os.environ.get(key):
+        values[key] = os.environ[key]
+for key, value in values.items():
+    if any(ord(c) < 32 for c in value):
+        raise ValueError('Invalid bringup setting')
+    escaped = value.replace(chr(92), chr(92) * 2).replace('"', chr(92) + '"')
+    print(key + '="' + escaped + '"')
+PYSETUP
 fi
 install -d -m 755 /etc/systemd/system/robot-bringup.service.d
 printf '[Service]\nUser=%s\n' "$user" > /etc/systemd/system/robot-bringup.service.d/user.conf

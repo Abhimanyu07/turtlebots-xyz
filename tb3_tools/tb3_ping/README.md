@@ -1,8 +1,8 @@
 # TurtleBot directory and fleet dashboard
 
-Run these two laptop applications on the robot Wi-Fi. The **directory** shows names, addresses, and recent heartbeats. The **fleet dashboard** manages enrolled robots and signed software releases.
+Run the dashboard on the robot Wi-Fi. One command starts the **directory**, which shows addresses and heartbeats, and **fleet controls**, which start and stop bringup and manage releases.
 
-## Start the directory
+## Start the laptop dashboard
 
 From the repository root on the laptop, using Python 3.10 or later:
 
@@ -14,22 +14,25 @@ python -m pip install -r requirements.txt
 python main.py
 ```
 
-Open **http://tb3.local:8000/** on the lab network or **http://localhost:8000/** on the laptop. Leave the terminal running so it advertises `tb3.local`. Install the heartbeat on each physical robot using the [robot setup guide](../../src/robots_bringup/README.md).
+Open **http://tb3.local:8000/** on the lab network or **http://localhost:8000/** on the laptop, then follow **Fleet controls** to **https://tb3.local:8443/**. Leave the terminal running so it advertises `tb3.local` and serves both dashboards.
 
-## Start fleet controls
+The first start creates the fleet's credentials automatically; later starts reuse them. Log in as `fleet`, with the password in `data/fleet/operator.password`. Trust `data/fleet/tls.crt` on the operator computer. Certificate generation requires OpenSSL 3 or later.
 
-In another laptop terminal, from the repository root:
+## Install on a robot
+
+In Fleet controls, click **Add a robot** and copy the one-time pairing code. On the robot, from its repository root:
 
 ```bash
-cd tb3_tools/tb3_ping
-source .venv/bin/activate
-python fleet.py init --host tb3.local
-python fleet.py enroll blinky --namespace tb3_0
-python fleet.py serve
+sudo sh src/robots_bringup/boot/install-robot-ping.sh blinky 77 \
+  --heartbeat true --interval 10
 ```
 
-Run `init` once per fleet and `enroll` once per robot. On subsequent starts, activate the environment and run `python fleet.py serve`. Trust `data/fleet/tls.crt` on the operator computer, then open **https://tb3.local:8443/**. The username is `fleet` and the generated password is in `data/fleet/operator.password`.
+Paste the code when prompted. The installer enrolls the robot, downloads its credentials, selects this workspace's `install/setup.bash` if built, and installs the fleet services. No `init`, `enroll`, SCP, or manual workspace-path editing is needed. A code expires after 15 minutes and is restricted to the first robot that uses it. Its certificate fingerprint authenticates the dashboard before any secret is sent.
 
-Copy the robot's pairing directory to that robot and run its installer. Once the agent checks in and the local or assigned release is ready, use **Start bringup**. The **Control** button becomes available when the drive receiver checks in. Hold W/S to move or A/D to rotate. Release the key or press Space to stop.
+The default namespace is `robot_blinky`; use `--namespace tb3_0` to keep an existing ROS namespace. Later installs reuse `/etc/tb3-fleet/` and preserve `/etc/tb3-fleet/bringup.env`. Keep any hardware settings such as `TURTLEBOT3_MODEL` and `LDS_MODEL` there; initial values are copied from the installer's environment when present. Stop any previous bringup launcher before using **Start bringup**. The installer leaves bringup stopped until requested.
+
+Use `--directory-only` for the earlier heartbeat-only installation. Manual pairing with `--fleet PAIRING_DIR` remains supported. The robot needs Python 3, ROS 2 Humble, colcon, curl, sudo, OpenSSL and systemd. The laptop must be reachable at `tb3.local` on ports 8000 and 8443.
+
+Once the agent checks in, use **Start bringup** or **Stop bringup** in Fleet controls. **Control** becomes available when the drive receiver checks in. Hold W/S to move or A/D to rotate. Release the key or press Space to stop.
 
 [Pairing, publishing, rollback, and drive setup](../../docs/fleet.md) · [Heartbeat protocol and Wi-Fi troubleshooting](../../docs/robot-directory.md)

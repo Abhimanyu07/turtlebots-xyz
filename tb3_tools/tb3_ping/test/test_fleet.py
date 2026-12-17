@@ -38,7 +38,7 @@ def server(tmp_path, monkeypatch):
     monkeypatch.setattr(fleet, "DATA", data)
     fleet.init("localhost")
     config = uvicorn.Config(fleet.app, ssl_certfile=str(data / "tls.crt"),
-                            ssl_keyfile=str(data / "tls.key"), log_level="error")
+                            ssl_keyfile=str(data / "tls.key"), log_level="error", ws="none")
     service = uvicorn.Server(config)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -193,3 +193,96 @@ def test_drive_sessions(server, api):
     session = json.loads(api("POST", path + "/open", headers=auth)[1])["session"]
     assert send(1, "close") == 200
     assert send(2, "reverse") == 409
+
+
+def test_network_pairing(server, api):
+    _, data = server
+    password = (data / "operator.password").read_text()
+    auth = {"authorization": "Basic " + base64.b64encode(("fleet:" + password).encode()).decode(),
+            "x-fleet-control": "1"}
+    assert api("POST", "/pairing-code")[0] == 401
+    assert api("POST", "/pairing-code", headers={"authorization": auth["authorization"]})[0] == 403
+    status, payload = api("POST", "/pairing-code", headers=auth)
+    assert status == 200
+    code = json.loads(payload)["code"]
+    fingerprint, token = code.split(".")
+    import hashlib
+    assert fingerprint == hashlib.sha256((data / "tls.crt").read_bytes()).hexdigest()
+    request = dict(code=token, name="blinky", namespace="robot_blinky")
+    assert api("POST", "/pair", {**request, "code": "x" * 43})[0] == 403
+    status, payload = api("POST", "/pair", request)
+    assert status == 200
+    files = json.loads(payload)
+    config = json.loads(files["robot.json"])
+    assert config["name"] == "blinky"
+    assert config["namespace"] == "robot_blinky"
+    assert files["tls.crt"] == (data / "tls.crt").read_text()
+    # Retry a lost response without creating another identity or rotating its token.
+    assert json.loads(api("POST", "/pair", request)[1]) == files
+    assert api("POST", "/pair", {**request, "name": "inky"})[0] == 409
+    other = json.loads(api("POST", "/pairing-code", headers=auth)[1])["code"].split(".")[1]
+    assert api("POST", "/pair", {**request, "code": other})[0] == 409
+    assert api("POST", "/pair", {**request, "code": other, "name": "inky"})[0] == 409
+    with fleet.database() as db:
+        db.execute("UPDATE pairing_codes SET expires=0")
+    assert api("POST", "/pair", request)[0] == 403
+
+
+def test_pairing_client_pins_certificate(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    pair = load("pair_robot", HERE / "robot/pair.py")
+    certificate = b"an untrusted certificate"
+    calls = []
+
+    class Public:
+        def open(self, url, timeout):
+            calls.append(url)
+            return io.BytesIO(certificate)
+
+    monkeypatch.setattr(pair, "build_opener", lambda *args: Public())
+    code = hashlib.sha256(b"a different certificate").hexdigest() + "." + "x" * 43
+    with pytest.raises(ValueError, match="certificate does not match"):
+        pair.pair("blinky", "robot_blinky", tmp_path / "pairing", code)
+    assert calls == ["http://tb3.local:8000/fleet-certificate"]
+    assert not (tmp_path / "pairing").exists()
+
+
+def test_pairing_client_downloads_credentials(server, api, tmp_path, monkeypatch):
+    import io
+    url, data = server
+    password = (data / "operator.password").read_text()
+    auth = {"authorization": "Basic " + base64.b64encode(("fleet:" + password).encode()).decode(),
+            "x-fleet-control": "1"}
+    code = json.loads(api("POST", "/pairing-code", headers=auth)[1])["code"]
+    pair = load("pair_robot", HERE / "robot/pair.py")
+    original = pair.build_opener
+    calls = []
+
+    class Public:
+        def open(self, request, timeout):
+            assert request == "http://localhost:8000/fleet-certificate"
+            return io.BytesIO((data / "tls.crt").read_bytes())
+
+    def opener(*handlers):
+        calls.append(handlers)
+        if len(calls) == 1:
+            return Public()
+        client = original(*handlers)
+
+        class Secure:
+            def open(self, request, timeout):
+                # Exercise real pinned HTTPS using the test server's ephemeral port.
+                assert request.full_url == "https://localhost:8443/pair"
+                request.full_url = url + "/pair"
+                return client.open(request, timeout=timeout)
+
+        return Secure()
+
+    monkeypatch.setattr(pair, "build_opener", opener)
+    destination = tmp_path / "downloaded"
+    pair.pair("blinky", "robot_blinky", destination, code, "localhost")
+    assert len(calls) == 2
+    for filename in ("robot.json", "tls.crt", "release.pub"):
+        assert (destination / filename).read_bytes() == (data / "pairings/blinky" / filename).read_bytes()
+        assert (destination / filename).stat().st_mode & 0o777 == 0o600

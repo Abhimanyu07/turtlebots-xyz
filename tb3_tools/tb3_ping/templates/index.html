@@ -82,6 +82,12 @@
   </main>
   <footer class="shell"><span>C-069 <span class="footer-muted">/ TurtleBot directory</span></span><span>Made for the lab. <span class="footer-muted">Stays in the lab.</span> <span class="footer-star">✳</span></span></footer>
   {% if fleet %}
+  <section class="shell">
+    <button type="button" id="pair-robot">Add a robot</button>
+    <p id="pairing-status" role="status"></p>
+    <textarea id="pairing-code" aria-label="One-time pairing code" rows="3" readonly hidden></textarea>
+  </section>
+  <script src="/static/pairing.js" defer></script>
   <script src="/static/drive.js" defer></script>
   <dialog id="drive-panel" aria-labelledby="drive-title">
     <form method="dialog"><button>Close</button></form>
