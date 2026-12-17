@@ -4,6 +4,7 @@ from http.client import HTTPException, HTTPSConnection
 import json
 import os
 from pathlib import Path
+import signal
 import ssl
 import threading
 import time
@@ -13,6 +14,7 @@ from uuid import uuid4
 from geometry_msgs.msg import Twist
 import rclpy
 from rclpy.node import Node
+from rclpy.signals import SignalHandlerOptions
 
 VELOCITY = {
     'forward': (0.10, 0.0), 'reverse': (-0.10, 0.0),
@@ -74,10 +76,13 @@ class Drive(Node):
 
 
 def main():
-    rclpy.init()
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = Drive()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: node.done.set())
     try:
-        rclpy.spin(node)
+        while not node.done.is_set():
+            rclpy.spin_once(node, timeout_sec=0.05)
     finally:
         node.done.set()
         if rclpy.ok():

@@ -57,12 +57,13 @@ def server(tmp_path, monkeypatch):
             thread.join(timeout=10)
 
 
-def test_fleet_workflow(tmp_path, monkeypatch, server):
+@pytest.fixture
+def api(server):
     url, data = server
     client = build_opener(ProxyHandler({}), HTTPSHandler(
         context=ssl.create_default_context(cafile=str(data / "tls.crt"))))
 
-    def api(method, path, payload=None, headers=None):
+    def call(method, path, payload=None, headers=None):
         body = json.dumps(payload).encode() if payload is not None else None
         req = Request(url + path, data=body, method=method,
                       headers={"Content-Type": "application/json", **(headers or {})})
@@ -73,6 +74,11 @@ def test_fleet_workflow(tmp_path, monkeypatch, server):
         with response:
             return response.status, response.read()
 
+    return call
+
+
+def test_fleet_workflow(tmp_path, monkeypatch, server, api):
+    url, data = server
     fleet.enroll("blinky", "tb3_0")
     fleet.enroll("inky", "tb3_1")
     pairing = data / "pairings/blinky"
@@ -146,3 +152,44 @@ def test_fleet_workflow(tmp_path, monkeypatch, server):
         db.execute("UPDATE robots SET expires=? WHERE name='blinky'", (time.time() - 1,))
     assert json.loads(api("POST", "/agent/blinky", report, token)[1])["command"] is None
     assert json.loads(api("GET", command + "/logs", headers=auth)[1])["logs"] == "test log"
+
+
+def test_drive_sessions(server, api):
+    _, data = server
+    fleet.enroll("timmy", "tb3_0")
+    fleet.enroll("shark", "tb3_1")
+    cfg = json.loads((data / "pairings/timmy/robot.json").read_text())
+    token = {"authorization": "Bearer " + cfg["token"]}
+    password = (data / "operator.password").read_text()
+    auth = {"authorization": "Basic " + base64.b64encode(("fleet:" + password).encode()).decode(),
+            "x-fleet-control": "1"}
+    path = "/fleet/timmy/drive"
+    receiver = "/agent/timmy/drive/receiver1"
+    report = dict(state="running", active="local", staged="local", detail="", logs="", ack="", domain=77)
+    assert api("POST", "/agent/timmy", report, token)[0] == 200
+    assert api("POST", path + "/open", headers=auth)[0] == 409
+    assert api("POST", "/agent/shark/drive/receiver1", headers=token)[0] == 401
+    assert json.loads(api("POST", receiver, headers=token)[1])["direction"] == "stop"
+    assert api("POST", path + "/open")[0] == 401
+    session = json.loads(api("POST", path + "/open", headers=auth)[1])["session"]
+    assert api("POST", path + "/open", headers=auth)[0] == 409
+
+    def send(seq, direction):
+        return api("POST", path + "/input", dict(session=session, sequence=seq, direction=direction), auth)[0]
+
+    for seq, direction in enumerate(["forward", "left", "reverse", "right", "stop"], 1):
+        assert send(seq, direction) == 200
+        assert json.loads(api("POST", receiver, headers=token)[1])["direction"] == direction
+    assert send(1, "forward") == 200  # A delayed keydown cannot undo a later keyup.
+    assert json.loads(api("POST", receiver, headers=token)[1])["direction"] == "stop"
+    assert send(6, "forward") == 200
+    time.sleep(fleet.DRIVE_TTL + 0.01)
+    assert json.loads(api("POST", receiver, headers=token)[1])["direction"] == "stop"
+    assert send(7, "forward") == 409
+    session = json.loads(api("POST", path + "/open", headers=auth)[1])["session"]
+    assert send(1, "forward") == 200
+    assert json.loads(api("POST", "/agent/timmy/drive/receiver2", headers=token)[1])["direction"] == "stop"
+    assert send(2, "forward") == 409
+    session = json.loads(api("POST", path + "/open", headers=auth)[1])["session"]
+    assert send(1, "close") == 200
+    assert send(2, "reverse") == 409
