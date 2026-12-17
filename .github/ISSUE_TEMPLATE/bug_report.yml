@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a reproducible problem with the dashboard, simulation, or robot setup.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, email rosnect.dev@tutamail.com privately.
+        Remove passwords, pairing codes, bearer tokens, private keys, and sensitive network details from logs and screenshots.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Give the commands and steps from a known starting point.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the commit, OS, Python and ROS versions, simulation or physical hardware, robot model, lidar, namespace and domain where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant sanitized logs
+      description: Include a short excerpt and the command that produced it. Never paste a fleet directory or secrets.
+      render: text
+  - type: textarea
+    id: attempted
+    attributes:
+      label: What have you tried?
+      description: Include any workaround and whether the problem occurs on a clean setup.

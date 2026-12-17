@@ -12,7 +12,7 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
-        ('share/' + package_name, ['package.xml', 'README.md']),
+        ('share/' + package_name, ['package.xml', 'README.md', 'LICENSE']),
         ('share/' + package_name + '/launch', glob('launch/*.launch.py')),
         ('share/' + package_name + '/boot',
             [path for ext in ('env', 'py', 'service', 'sh') for path in glob('boot/*.' + ext)]),
@@ -21,10 +21,12 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='oseekero',
-    maintainer_email='harshitjadli44@gmail.com',
+    maintainer='Abhimanyu07',
+    maintainer_email='rosnect.dev@tutamail.com',
     description='Launch files for namespaced TurtleBot3 robots.',
-    license='Apache-2.0',
+    license='MIT',
+    license_files=['LICENSE'],
+    url='https://github.com/Abhimanyu07/turtlebots-xyz',
     extras_require={
         'test': [
             'pytest',

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: mailto:rosnect.dev@tutamail.com
+    about: Do not include vulnerabilities, tokens, pairing codes, or private keys in public issues.
+  - name: Setup and troubleshooting documentation
+    url: https://github.com/Abhimanyu07/turtlebots-xyz/blob/main/README.md
+    about: Start here for installation, fleet operation, and ROS troubleshooting.

@@ -1,0 +1,21 @@
+name: Setup question
+description: Ask for help after checking the project documentation.
+title: "[Question]: "
+body:
+  - type: markdown
+    attributes:
+      value: Do not post passwords, pairing codes, tokens, private keys, or sensitive network details.
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to do?
+      description: Explain your goal, the steps you followed, and where you are stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Setup and sanitized output
+      description: Include the commit, OS, ROS/Python versions, robot model or simulation, namespace/domain, commands, and relevant sanitized output.
+    validations:
+      required: true

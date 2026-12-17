@@ -4,8 +4,10 @@
   <name>robots_bringup</name>
   <version>0.0.0</version>
   <description>Launch files and bringup helpers for namespaced TurtleBot3 robots.</description>
-  <maintainer email="harshitjadli44@gmail.com">oseekero</maintainer>
-  <license>Apache-2.0</license>
+  <maintainer email="rosnect.dev@tutamail.com">Abhimanyu07</maintainer>
+  <license>MIT</license>
+  <url type="repository">https://github.com/Abhimanyu07/turtlebots-xyz</url>
+  <url type="bugtracker">https://github.com/Abhimanyu07/turtlebots-xyz/issues</url>
 
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>gazebo_ros</exec_depend>

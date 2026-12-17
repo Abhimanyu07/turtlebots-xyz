@@ -8,3 +8,37 @@ data/
 .vscode/
 .aws
 .agents
+
+# ROS/colcon workspace output
+/build/
+/install/
+/log/
+
+# Python tooling and packaging
+*.pyo
+*.egg-info/
+.eggs/
+/dist/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+.tox/
+.venv-*/
+
+# Local configuration and credentials (examples may be committed)
+.env
+.env.*
+!.env.example
+!.env.sample
+*.key
+*.pem
+operator.password
+fleet.sqlite*
+robot.json
+
+# Editor and OS files
+.idea/
+*~

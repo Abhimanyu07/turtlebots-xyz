@@ -1,0 +1,73 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    name: Portable Python ${{ matrix.python }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: tb3_tools/tb3_ping/requirements*.txt
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install test dependencies
+        run: python -m pip install -r tb3_tools/tb3_ping/requirements-dev.txt
+      - name: Run portable checks
+        run: bash scripts/checks.sh
+
+  ros-humble:
+    name: ROS 2 Humble functional checks
+    runs-on: ubuntu-22.04
+    container: ros:humble-ros-base-jammy
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install workspace and test dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3-pip python3-colcon-common-extensions python3-rosdep
+          rosdep update --rosdistro humble
+          rosdep install --from-paths src --ignore-src --rosdistro humble -y
+          python3 -m pip install -r tb3_tools/tb3_ping/requirements-dev.txt
+      - name: Build ROS package
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon build --packages-select robots_bringup --symlink-install
+      - name: Run functional tests and signed-release integration
+        run: |
+          source /opt/ros/humble/setup.bash
+          source install/setup.bash
+          export PYTHONPATH="$GITHUB_WORKSPACE/tb3_tools/tb3_ping${PYTHONPATH:+:$PYTHONPATH}"
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -m pytest src/robots_bringup/test tb3_tools/tb3_ping/test -m 'not linter'

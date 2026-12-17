@@ -77,6 +77,7 @@ def api(server):
     return call
 
 
+@pytest.mark.ros
 def test_fleet_workflow(tmp_path, monkeypatch, server, api):
     url, data = server
     fleet.enroll("blinky", "tb3_0")
